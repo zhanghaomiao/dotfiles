@@ -209,6 +209,25 @@ chezmoi forget <路径>     # 让 chezmoi 不再管理该路径
 | `~/.condarc` | Conda |
 | `~/.config/pip/`、`~/.config/containers/` | Python / 容器 |
 
+### OpenCode 配置
+
+`~/.config/opencode/opencode.json` 由 `opencode.json.tmpl` 渲染，跨平台差异只有两处：
+
+- Playwright MCP 的 profile / 下载目录：按 macOS / Linux / Windows 自动取对应的用户目录
+- LiteLLM 的 API Key：来自 chezmoi 变量 `litellm_api_key`，**不写进 Git**
+
+Key 存在每台机器本地的 `~/.config/chezmoi/chezmoi.toml` 里：
+
+```bash
+chezmoi edit-config     # 改 litellm_api_key
+chezmoi apply
+```
+
+新机器 `chezmoi init` 时会问一次；直接回车表示不用 LiteLLM。
+如果没设这个变量，模板会渲染成空字符串（provider 仍在，只是请求会 401）。
+
+其余两个 provider（`molwell` = WireGuard 内网 vLLM、`omlx` = 本机 oMLX）的 key 是占位值，直接写在模板里。
+
 ---
 
 ## WezTerm 快捷键
@@ -253,39 +272,73 @@ Tailscale 管连通，SSH config 管别名；**HostName 永远写 MagicDNS 名�
 tailscale status    # 第一列就是 HostName 应填的名字
 ```
 
-### 推荐方案：`Include` 片段 + chezmoi
+### 结构：入口文件 + 通用主机 + 本机私有
 
-主配置 `~/.ssh/config` **留在本机**（Coder 自动生成段不能进 Git）。  
-主机清单单独放在 chezmoi 管理的片段里：
+三层拆分，全部由 chezmoi 生成/管理，macOS、Linux、Windows 一致：
 
 ```
-~/.ssh/config              ← 本机维护：Include + Coder 段
-~/.ssh/config.d/chezmoi-hosts   ← chezmoi 管理：n1/n2/225/ub...
+~/.ssh/config                     ← chezmoi 管理：只有两行 Include（相对路径）
+~/.ssh/config.d/chezmoi-hosts     ← chezmoi 管理：全平台通用主机（Tailscale / WireGuard / 公网 VPS）
+~/.ssh/config.d/local             ← 不进 Git：只对某台机器有意义的 Host（可不存在）
 ```
 
-**源码：** `private_dot_ssh/private_config.d/chezmoi-hosts`
+**源码：**
 
-### 一次性设置（每台机器做一次）
+| 目标 | 源码 |
+|---|---|
+| `~/.ssh/config` | `private_dot_ssh/config` |
+| `~/.ssh/config.d/chezmoi-hosts` | `private_dot_ssh/private_config.d/chezmoi-hosts` |
 
-编辑本机 `~/.ssh/config`：
+入口文件用**相对路径** Include（OpenSSH 规范：相对用户配置即相对 `~/.ssh`），
+不依赖 Windows 上 `~` 的展开方式；被 Include 的文件不存在时会被静默忽略，
+所以 Windows 上不创建 `config.d/local` 也不会报错。
 
-1. **最上面**加一行：
+顺序即优先级：OpenSSH 对每个参数取「第一个匹配到的值」，因此
+`local` 在前（可覆盖），`Host *` 的全局默认放在 `chezmoi-hosts` 末尾。
 
-   ```ssh
-   Include ~/.ssh/config.d/chezmoi-hosts
+
+### 新机器：不用手工改 `~/.ssh/config`
+
+`chezmoi init --apply` 之后入口文件和通用主机清单就已经就位：
+
+```bash
+chezmoi init --apply https://github.com/zhanghaomiao/dotfiles.git
+ssh -G dev        # 检查解析结果，不会真的连接
+```
+
+如果是 Coder / VS Code Remote 这类会自动改写 `~/.ssh/config` 的工具，
+让它们把 Host 段写到 `~/.ssh/config.d/local`，或者接受被覆盖后重新生成。
+
+### Windows 上使用 SSH
+
+1. **装客户端**：Win10+ 自带的 OpenSSH Client（设置 → 系统 → 可选功能），
+   或者用 Git Bash 自带的 `ssh`。两者都读 `%USERPROFILE%\.ssh\config`。
+2. **装 chezmoi**：`winget install twpayne.chezmoi`（或 `scoop install chezmoi`）。
+3. **初始化**：第一次没有 SSH key，用 HTTPS 地址，避免 `git@github.com` 先要 key：
+
+   ```powershell
+   chezmoi init --apply https://github.com/zhanghaomiao/dotfiles.git
    ```
 
-2. **删掉**已迁到片段里的 `Host n1` / `n2` / `225` / `ub` 段落（避免重复）
+4. **拷贝私钥**：`~/.ssh/id_ecdsa`、`id_ed25519` 不在 Git 里，需要手动复制到
+   `C:\Users\<你>\.ssh\`。Windows 的 OpenSSH 会检查文件 ACL，
+   只允许当前用户读写（`icacls` 修权限，或直接让 chezmoi/windows 默认继承）。
+5. **可选：ssh-agent**（有 passphrase 的 key 才需要）：
 
-3. **保留** Coder 段不动
-
-4. 部署片段：
-
-   ```bash
-   chezmoi apply ~/.ssh/config.d/chezmoi-hosts
+   ```powershell
+   Get-Service ssh-agent | Set-Service -StartupType Automatic
+   Start-Service ssh-agent
+   ssh-add $env:USERPROFILE\.ssh\id_ed25519
    ```
 
-之后 `ssh n1`、`ssh 225`、WezTerm **F3** 的 `SSH:n1` 照常可用。
+6. **网络前提**：`mw` / `h20` / `5090` 需要 WireGuard 已连接；
+   `icor` / `banwa` 是公网服务器（目前在 Mac 上只能用密码登录）；
+   `ug` / `ub` 仅家庭局域网（192.168.31.x）可用。
+7. **不要加 `ControlMaster`**：Windows OpenSSH 不支持连接复用，加了会报错。
+
+> 另外：仓库里加了 `.gitattributes`（`* text=auto eol=lf`），
+> 防止 Windows 上 Git 的 `core.autocrlf` 把 `~/.ssh/config` 写成 CRLF。
+
 
 ### 日常：加机器 / 改名 / Tailscale 变了
 
@@ -311,8 +364,9 @@ Host myserver
 
 ### 什么不用放进 chezmoi
 
-- Coder 自动生成的 `Host coder.*` 段
-- 仅某台机器才有的临时 Host
+- `~/.ssh/config.d/local`：Coder 自动生成的段、仅某台机器才有的临时 Host
+- `~/.ssh/id_*`、`known_hosts`：私钥和主机指纹属于本机，不进 Git
+- 私钥如果非要同步，用 `chezmoi add --encrypt`（age/gpg），不要明文提交
 
 ---
 
@@ -321,11 +375,12 @@ Host myserver
 ```
 .chezmoi.toml.tmpl      # 首次 init 交互变量
 .chezmoitemplates/
-.chezmoignore           # 按 OS 忽略规则
+.chezmoiignore          # 按 OS 忽略规则
+.gitattributes          # 强制源码工作区用 LF（Windows 关键）
 dot_zshrc.tmpl          # → ~/.zshrc
 dot_vimrc.tmpl          # → ~/.vimrc
 private_dot_config/     # → ~/.config/
-private_dot_ssh/        # → ~/.ssh/config.d/chezmoi-hosts
+private_dot_ssh/        # → ~/.ssh/config + ~/.ssh/config.d/chezmoi-hosts
 private_Library/        # → ~/Library/（仅 macOS）
 ```
 

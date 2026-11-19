@@ -1,7 +1,13 @@
 # 由 chezmoi 管理，所有机器 chezmoi apply 后同步
-# HostName 用 Tailscale MagicDNS 短名（tailscale status 第一列），不要用 100.x IP
-# IP 会变，MagicDNS 名不变；机器改名时只改这一处，各机 chezmoi update 即可
+# HostName 用 Tailscale MagicDNS 短名，不要用 100.x IP（IP 会变，名字不变）
+#
+# 本文件只保留「实测能连上」的主机；连不上的已删除。
+# 网络前提：
+#   - WireGuard 段：需要连上 WireGuard 隧道（macOS: wg-quick；Windows: 官方客户端）
+#   - 局域网段：仅在家里 / 同一网段可用
+# 只对某台机器有意义的 Host 放 config.d/local（不纳入 chezmoi）。
 
+# ===== Tailscale（MagicDNS 短名）=====
 Host dev
     HostName dev-225
     User zhanghm
@@ -17,3 +23,50 @@ Host gpu
 Host pmx-login
     HostName 172.16.3.101
     User root
+
+# ===== WireGuard 内网（已验证可登录）=====
+# 跳板那一跳必须显式带 -i，ProxyJump 不会把密钥传给跳板子进程。
+Host mw
+    HostName 10.205.1.11
+    User hmzhang
+    IdentityFile ~/.ssh/id_ecdsa
+
+Host h20
+    HostName 10.80.0.2
+    User hmzhang
+    IdentityFile ~/.ssh/id_ed25519
+
+Host 5090
+    HostName 10.80.0.3
+    User hmzhang
+    IdentityFile ~/.ssh/id_ed25519
+
+# ===== 公网服务器（服务器在线，但本机没有安装对应公钥，只能密码登录）=====
+Host icor
+    HostName 47.111.93.98
+    User jmzhang
+    IdentityFile ~/.ssh/id_ed25519
+
+Host banwa
+    HostName 98.142.139.108
+    User root
+    Port 29611
+    IdentityFile ~/.ssh/id_ed25519
+
+# ===== 家庭局域网（换到 192.168.31.x 网段才可用，当前无法验证）=====
+Host ug
+    HostName 192.168.31.17
+    User haomiao
+    IdentityFile ~/.ssh/id_ecdsa
+
+Host ub
+    HostName 192.168.31.68
+    User miao
+    IdentityFile ~/.ssh/id_ecdsa
+
+# ===== 全局默认 =====
+# 必须放在文件末尾：OpenSSH 对每个参数取第一个匹配到的值，
+# 写在前面会盖掉上面所有具体 Host 的设置。
+Host *
+    ServerAliveInterval 30
+    ServerAliveCountMax 3

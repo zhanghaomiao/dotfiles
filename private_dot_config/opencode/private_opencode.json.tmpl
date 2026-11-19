@@ -1,0 +1,112 @@
+{{- $home := .chezmoi.homeDir | replace "\\" "/" -}}
+{{- $playwrightProfile := "" -}}
+{{- if eq .chezmoi.os "windows" -}}
+{{- $playwrightProfile = printf "%s/AppData/Local/opencode/playwright-profile" $home -}}
+{{- else if eq .chezmoi.os "darwin" -}}
+{{- $playwrightProfile = printf "%s/Library/Application Support/opencode/playwright-profile" $home -}}
+{{- else -}}
+{{- $playwrightProfile = printf "%s/.local/share/opencode/playwright-profile" $home -}}
+{{- end -}}
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": {{ if eq .chezmoi.os "windows" }}"litellm/deepseek-flash"{{ else }}"molwell/DeepSeek-V4.1-Flash"{{ end }},
+  "providers": {
+    "molwell": {
+      "name": "Molwell vLLM",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://10.80.0.2:8000/v1",
+        "apiKey": "not-needed"
+      },
+      "models": {
+        "DeepSeek-V4.1-Flash": {
+          "name": "DeepSeek V4.1 Flash (Molwell vLLM)",
+          "type": "chat",
+          "capabilities": {
+            "tools": true,
+            "input": ["text"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          }
+        }
+      }
+    },
+    "omlx": {
+      "name": "oMLX",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "http://127.0.0.1:8080/v1",
+        "apiKey": "12345678"
+      },
+      "models": {
+        "Qwen3.8-27B-8bit": {
+          "name": "Qwen3.8-27B-8bit",
+          "type": "chat",
+          "capabilities": {
+            "input": ["text", "image"],
+            "output": ["text"]
+          },
+          "limit": {
+            "context": 262144,
+            "output": 32768
+          }
+        }
+      }
+    },
+    "litellm": {
+      "name": "LiteLLM (molwell)",
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://litellm.molwell.org/v1",
+        "apiKey": {{ index . "litellm_api_key" | default "" | quote }}
+      },
+      "models": {
+        "deepseek-flash": {
+          "name": "DeepSeek Flash (LiteLLM)",
+          "type": "chat",
+          "limit": {
+            "context": 262144,
+            "output": 65536
+          }
+        }
+      }
+    }
+  },
+  "mcp": {
+    "browser-use": {
+      "type": "local",
+      "command": [
+        "uvx",
+        "--from",
+        "browser-use[cli]",
+        "browser-use",
+        "--mcp"
+      ],
+      "enabled": true,
+      "environment": {
+        "BROWSER_USE_HEADLESS": "false",
+        "BROWSER_USE_LOGGING_LEVEL": "warning"
+      }
+    },
+    "playwright": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@playwright/mcp@latest",
+        "--browser",
+        "chrome",
+        "--viewport-size",
+        "1440x900",
+        "--user-data-dir",
+        {{ $playwrightProfile | quote }},
+        "--output-dir",
+        {{ printf "%s/Downloads" $home | quote }}
+      ],
+      "enabled": true
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{{- if eq .chezmoi.os "windows" }}
+# Windows: 用 cmd 执行，`VAR=1 cmd` 这种 POSIX 写法不生效，所以不强制颜色
+[[plugin.prepend_previewers]]
+url = "*.md"
+run = 'piper -- glow -w=$w -s=dark "$1"'
+{{- else }}
+[[plugin.prepend_previewers]]
+url = "*.md"
+run = 'piper -- CLICOLOR_FORCE=1 glow -w=$w -s=dark "$1"'
+{{- end }}

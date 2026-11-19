@@ -13,6 +13,31 @@ elseif platform.is_win or platform.is_linux then
    mod.SUPER_REV = 'ALT|CTRL'
 end
 
+-- 新建一个 workspace（会开一个新窗口；同名则并入已有 workspace）
+local function create_workspace(window, pane, name)
+   name = (name or ''):gsub('^%s*(.-)%s*$', '%1')
+   if name == '' then
+      return
+   end
+
+   local cwd = pane:get_current_working_dir()
+   local ok, err, _, win = pcall(wezterm.mux.spawn_window, {
+      workspace = name,
+      cwd = cwd and cwd.file_path or nil,
+   })
+   if not ok then
+      -- cwd 可能属于远端 domain，去掉 cwd 再试一次
+      ok, err, _, win = pcall(wezterm.mux.spawn_window, { workspace = name })
+   end
+   if not ok then
+      window:toast_notification('WezTerm', '新建 workspace 失败: ' .. tostring(err), nil, 5000)
+      return
+   end
+   if win then
+      win:gui_window():maximize()
+   end
+end
+
 -- stylua: ignore
 local keys = {
    -- misc/useful --
@@ -62,7 +87,7 @@ local keys = {
    -- tabs --
    -- tabs: spawn+close
    { key = 't',          mods = mod.SUPER,     action = act.SpawnTab('DefaultDomain') },
-   { key = 't',          mods = mod.SUPER_REV, action = act.SpawnTab({ DomainName = 'wsl:ubuntu-fish' }) },
+   { key = 't',          mods = mod.SUPER_REV, action = act.SpawnTab('CurrentPaneDomain') },
    { key = 'w',          mods = mod.SUPER_REV, action = act.CloseCurrentTab({ confirm = false }) },
 
    -- tabs: navigation
@@ -219,17 +244,14 @@ local keys = {
       action = act.ShowLauncherArgs { flags = 'FUZZY|WORKSPACES' },
     },
 
-    -- 2. ➕ 新建一个空白的 Workspace (直接弹窗让你输入名字)
+    -- 2. ➕ 新建一个 Workspace（输入名字，会开一个新窗口）
     {
       key = 'n',
       mods = 'LEADER',
       action = act.PromptInputLine {
-        description = '输入新 Workspace 名字：',
+        description = '新建 Workspace（输入名字）：',
         action = wezterm.action_callback(function(window, pane, line)
-          if line then
-            window:mux_window():spawn_tab {}
-            wezterm.mux.rename_workspace(wezterm.mux.get_active_workspace(), line)
-          end
+          create_workspace(window, pane, line)
         end),
       },
     },

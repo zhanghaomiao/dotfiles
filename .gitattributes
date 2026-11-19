@@ -1,0 +1,4 @@
+# 统一换行：Windows 上 Git 默认 core.autocrlf=true 会把源码目录里的
+# 文本文件转成 CRLF，再被 chezmoi 原样写进 ~/.ssh/config 等目标文件，
+# 可能导致 ssh 解析出带 \r 的值。这里强制工作区始终为 LF。
+* text=auto eol=lf

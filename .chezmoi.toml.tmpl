@@ -1,14 +1,16 @@
 {{- $email := promptStringOnce . "email" "Email address" -}}
 {{- $role := promptStringOnce . "role" "What is the role of this machine? (desktop/server)" -}}
 {{- $theme := promptStringOnce . "theme" "选择主题 (light/dark)" "dark" -}}
+{{- $litellm := promptStringOnce . "litellm_api_key" "LiteLLM API Key（没有就回车跳过）" "" -}}
 
 [data]
     email = {{ $email | quote }}
     role = {{ $role | quote }}
     theme = {{ $theme | quote }}
-
-
+    litellm_api_key = {{ $litellm | quote }}
+{{- if ne .chezmoi.os "windows" }}
 
 [diff]
     command = "delta"
     pager = "delta"
+{{- end }}
