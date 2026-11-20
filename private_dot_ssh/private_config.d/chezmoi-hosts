@@ -64,6 +64,22 @@ Host ub
     User miao
     IdentityFile ~/.ssh/id_ecdsa
 
+# ===== 训练服务器（172.18.243.x:495）=====
+# 认证：公钥，密钥由 Bitwarden SSH agent 提供（磁盘上没有私钥副本）
+# 注意：Bitwarden 未解锁 / agent 未运行时无法登录，可用密码兜底
+Host a100
+    HostName 172.18.243.2
+    User hmzhang
+    Port 495
+
+Host 4090
+    HostName 172.18.243.3
+    User hmzhang
+    Port 495
+
+Host a100 4090
+    PreferredAuthentications publickey
+
 # ===== 全局默认 =====
 # 必须放在文件末尾：OpenSSH 对每个参数取第一个匹配到的值，
 # 写在前面会盖掉上面所有具体 Host 的设置。
