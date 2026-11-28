@@ -80,6 +80,15 @@ Host 4090
 Host a100 4090
     PreferredAuthentications publickey
 
+# ===== mw(amax) 的隧道入口 =====
+# 用 WireGuard 内部地址，天然只走隧道：不依赖 10.205.1.11 的路由，
+# macOS / Windows 行为一致（Windows 上尤其有用，它没有 BindInterface）
+#   直连入口仍是 Host mw（10.205.1.11，见 chezmoi-hosts 上方）
+Host mw-wg
+    HostName 10.80.0.1
+    User hmzhang
+    IdentityFile ~/.ssh/id_ecdsa
+
 # ===== 全局默认 =====
 # 必须放在文件末尾：OpenSSH 对每个参数取第一个匹配到的值，
 # 写在前面会盖掉上面所有具体 Host 的设置。
