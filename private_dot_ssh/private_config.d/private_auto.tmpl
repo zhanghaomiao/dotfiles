@@ -1,9 +1,0 @@
-{{- if eq .chezmoi.os "darwin" }}
-# macOS 专用：mw(amax) 直连优先
-#   直连可达 → BindInterface en0 走物理网卡（绕过 WireGuard 对 10.205.1.11 的路由抢占）
-#   直连不通 → 不加 BindInterface，落回默认路由（WireGuard）
-# 探测脚本 ~/.ssh/mw-probe.sh，由 chezmoi 管理
-# 隧道入口见 config.d/chezmoi-hosts 里的 Host mw-wg（10.80.0.1）
-Match host mw exec "~/.ssh/mw-probe.sh"
-    BindInterface en0
-{{- end }}

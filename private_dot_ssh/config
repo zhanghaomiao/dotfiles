@@ -9,8 +9,5 @@
 # 1) 本机私有：不纳入 chezmoi，装在不同机器上的临时/环境相关 Host
 Include config.d/local
 
-# 2) 按 OS 渲染的自动选路（macOS 才有内容，其他平台为空）
-Include config.d/auto
-
-# 3) 全平台通用主机：Tailscale / WireGuard / 公网 VPS
+# 2) 全平台通用主机：Tailscale / WireGuard / 公网 VPS
 Include config.d/chezmoi-hosts
