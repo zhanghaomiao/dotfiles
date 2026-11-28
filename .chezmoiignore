@@ -24,5 +24,10 @@ AppData
 .DS_Store
 thumbs.db
 
+# macOS 专用的 SSH 直连探测脚本（Windows/Linux 用不到）
+{{ if ne .chezmoi.os "darwin" }}
+.ssh/mw-probe.sh
+{{ end }}
+
 # 仓库说明文件，不部署到 ~/README.md
 README.md

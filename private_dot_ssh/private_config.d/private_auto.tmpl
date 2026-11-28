@@ -1,0 +1,14 @@
+{{- if eq .chezmoi.os "darwin" }}
+# macOS 专用：mw(amax) 自动选路
+#   直连可达 → BindInterface en0 走物理网卡（绕过 WireGuard 的 /32 抢路由）
+#   直连不通 → 落回 WireGuard（不加 BindInterface）
+# 探测脚本 ~/.ssh/mw-probe.sh，由 chezmoi 管理
+Match host mw exec "~/.ssh/mw-probe.sh"
+    BindInterface en0
+
+# 强制走 WireGuard 的对照入口
+Host mw-wg
+    HostName 10.205.1.11
+    User hmzhang
+    IdentityFile ~/.ssh/id_ecdsa
+{{- end }}
