@@ -64,16 +64,18 @@ Host ub
     User miao
     IdentityFile ~/.ssh/id_ecdsa
 
-# ===== 训练服务器（172.18.243.x:495）=====
+# ===== 训练服务器（10.159.138.x:495）=====
 # 认证：公钥，密钥由 Bitwarden SSH agent 提供（磁盘上没有私钥副本）
 # 注意：Bitwarden 未解锁 / agent 未运行时无法登录，可用密码兜底
+# 2026-12-01 迁移：172.18.243.2 → 10.159.138.132（A100）
+#                 172.18.243.3 → 10.159.138.133（4090）
 Host a100
-    HostName 172.18.243.2
+    HostName 10.159.138.132
     User hmzhang
     Port 495
 
 Host 4090
-    HostName 172.18.243.3
+    HostName 10.159.138.133
     User hmzhang
     Port 495
 
